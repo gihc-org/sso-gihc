@@ -116,6 +116,7 @@
       ansible.builtin.uri:
         url: "https://{{ sso_domain }}/.well-known/openid-configuration"
         status_code: [200]
+        validate_certs: no
       register: sso_ready
       retries: 24
       delay: 10
