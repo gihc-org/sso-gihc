@@ -1,0 +1,8 @@
+# Lokal udvikling — indlæses automatisk af `docker compose up`
+services:
+  sso:
+    ports:
+      - "3000:3000"
+    environment:
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}

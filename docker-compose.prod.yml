@@ -2,7 +2,6 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 services:
   sso:
-    ports: []
     environment:
       COOKIE_SECURE: "true"
       JWT_PRIVATE_KEY_FILE: /secrets/jwt_private.pem
