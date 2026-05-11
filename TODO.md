@@ -29,31 +29,12 @@
 - [x] Smoke test
 - [ ] Rate limiting på `/login` og `/oauth2/token`
 
-## Næste skridt — registrér OIDC-klienter
+## Registrerede OIDC-klienter (2026-05-11)
 
-Log ind og gem session-cookie:
-```bash
-curl -c cookies.txt -b cookies.txt \
-  -X POST https://sso.gihc.online/login \
-  -d 'email=kristian.n.jensen@gmail.com&password=DIN_ADGANGSKODE' \
-  -L -o /dev/null -s -w "%{http_code}\n"
-```
-
-Registrér notes-app:
-```bash
-curl -b cookies.txt \
-  -X POST https://sso.gihc.online/admin/clients \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"notes","name":"Notes","redirect_uris":["https://notes.apps.gihc.online/auth/callback"],"is_public":true}'
-```
-
-Registrér chat-app:
-```bash
-curl -b cookies.txt \
-  -X POST https://sso.gihc.online/admin/clients \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"chat","name":"Chat","redirect_uris":["https://chat.apps.gihc.online/auth/callback"],"is_public":true}'
-```
+| id | Navn | redirect_uri | is_public |
+|----|------|-------------|-----------|
+| `notes` | Notes | `https://notes.apps.gihc.online/auth/callback` | ja |
+| `chat` | Chat | `https://chat.apps.gihc.online/auth/callback` | ja |
 
 ## Fremtidige versioner
 
