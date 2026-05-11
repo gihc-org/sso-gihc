@@ -1,0 +1,4 @@
+/target
+.env
+*.pem
+ansible/group_vars/all/vault.yml

@@ -1,0 +1,8 @@
+domain: gihc.online
+vps_ip: "65.109.233.92"
+simply_account: "{{ vault_simply_account }}"
+simply_api_key: "{{ vault_simply_api_key }}"
+
+platform_dir: /opt/platform
+sso_dir: /opt/sso
+sso_domain: "sso.{{ domain }}"

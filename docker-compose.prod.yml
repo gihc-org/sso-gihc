@@ -1,0 +1,24 @@
+# Produktionskonfiguration — bruges af Ansible:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  sso:
+    ports: []
+    environment:
+      COOKIE_SECURE: "true"
+      JWT_PRIVATE_KEY_FILE: /secrets/jwt_private.pem
+      JWT_PUBLIC_KEY_FILE: /secrets/jwt_public.pem
+    volumes:
+      - ./jwt_private.pem:/secrets/jwt_private.pem:ro
+      - ./jwt_public.pem:/secrets/jwt_public.pem:ro
+    networks:
+      - default
+      - platform_net
+
+  postgres:
+    networks:
+      - default
+
+networks:
+  platform_net:
+    name: platform_net
+    external: true

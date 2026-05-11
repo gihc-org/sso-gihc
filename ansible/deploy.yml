@@ -1,0 +1,130 @@
+---
+# Deploy sso-gihc til VPS.
+#
+# Forudsætninger:
+#   - infra-platformen er deployet (docker network platform_net eksisterer)
+#   - vault.yml er udfyldt og krypteret
+#
+# Brug:
+#   ansible-playbook ansible/deploy.yml -i inventory.yml --ask-vault-pass
+
+- name: Deploy sso-gihc
+  hosts: gihc_vps
+
+  tasks:
+    # ── Mappe og source ───────────────────────────────────────────────────────
+
+    - name: Opret sso-mappe på VPS
+      ansible.builtin.file:
+        path: "{{ sso_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Sync sso source til VPS
+      ansible.posix.synchronize:
+        src: "{{ playbook_dir }}/../"
+        dest: "{{ sso_dir }}/"
+        use_ssh_args: yes
+        rsync_opts:
+          - "--exclude=target"
+          - "--exclude=.git"
+          - "--exclude=.env*"
+          - "--exclude=ansible"
+          - "--exclude=*.pem"
+
+    # ── Hemmeligheder ─────────────────────────────────────────────────────────
+
+    - name: Skriv .env
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: "{{ sso_dir }}/.env"
+        mode: "0600"
+
+    - name: Skriv JWT private key
+      ansible.builtin.copy:
+        content: "{{ vault_sso_jwt_private_key }}"
+        dest: "{{ sso_dir }}/jwt_private.pem"
+        mode: "0600"
+
+    - name: Skriv JWT public key
+      ansible.builtin.copy:
+        content: "{{ vault_sso_jwt_public_key }}"
+        dest: "{{ sso_dir }}/jwt_public.pem"
+        mode: "0644"
+
+    # ── Docker ────────────────────────────────────────────────────────────────
+
+    - name: Byg og start sso
+      ansible.builtin.command:
+        cmd: >
+          docker compose
+          -f docker-compose.yml
+          -f docker-compose.prod.yml
+          up -d --build sso postgres
+        chdir: "{{ sso_dir }}"
+      register: compose_result
+      changed_when: "'Started' in compose_result.stdout or 'Created' in compose_result.stdout"
+
+    # ── Caddy ─────────────────────────────────────────────────────────────────
+
+    - name: Skriv sso.caddy til platform conf.d
+      ansible.builtin.template:
+        src: templates/sso.caddy.j2
+        dest: "{{ platform_dir }}/caddy/conf.d/sso.caddy"
+        mode: "0644"
+
+    - name: Genindlæs platform Caddy
+      ansible.builtin.command:
+        cmd: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+        chdir: "{{ platform_dir }}"
+      changed_when: false
+
+    # ── DNS ───────────────────────────────────────────────────────────────────
+
+    - name: Hent DNS records fra Simply.com
+      ansible.builtin.uri:
+        url: "https://api.simply.com/2/my/products/{{ domain }}/dns/records/"
+        method: GET
+        url_username: "{{ simply_account }}"
+        url_password: "{{ simply_api_key }}"
+        force_basic_auth: true
+      register: simply_records
+
+    - name: Opret A-record for sso.gihc.online (hvis mangler)
+      ansible.builtin.uri:
+        url: "https://api.simply.com/2/my/products/{{ domain }}/dns/records/"
+        method: POST
+        url_username: "{{ simply_account }}"
+        url_password: "{{ simply_api_key }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          type: A
+          name: "sso"
+          data: "{{ vps_ip }}"
+          ttl: 3600
+        status_code: [200, 201]
+      when: >-
+        simply_records.json.records
+        | selectattr('type', 'equalto', 'A')
+        | selectattr('name', 'equalto', 'sso')
+        | list | length == 0
+
+    # ── Smoke test ────────────────────────────────────────────────────────────
+
+    - name: Vent på SSO discovery endpoint
+      ansible.builtin.uri:
+        url: "https://{{ sso_domain }}/.well-known/openid-configuration"
+        status_code: [200]
+      register: sso_ready
+      retries: 24
+      delay: 10
+      until: sso_ready.status == 200
+
+    - name: Verificér discovery-dokument indeholder issuer
+      ansible.builtin.assert:
+        that:
+          - "sso_ready.json.issuer == 'https://' + sso_domain"
+          - "'authorization_endpoint' in sso_ready.json"
+          - "'jwks_uri' in sso_ready.json"
+        fail_msg: "Discovery-dokument er ufuldstændigt"
