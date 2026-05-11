@@ -120,6 +120,7 @@
       retries: 24
       delay: 10
       until: sso_ready.status == 200
+      delegate_to: localhost
 
     - name: Verificér discovery-dokument indeholder issuer
       ansible.builtin.assert:
@@ -128,3 +129,4 @@
           - "'authorization_endpoint' in sso_ready.json"
           - "'jwks_uri' in sso_ready.json"
         fail_msg: "Discovery-dokument er ufuldstændigt"
+      delegate_to: localhost
