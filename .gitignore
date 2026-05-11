@@ -1,4 +1,6 @@
 /target
 .env
 *.pem
+cookies.txt
+caddy-log
 ansible/group_vars/all/vault.yml
